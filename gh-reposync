@@ -431,6 +431,13 @@ check_branch_protection() {
   actual_strict=$(_bp_enabled '.required_status_checks.strict')
   [[ "$actual_strict" != "$desired_strict" ]] && drifts+=("  - required_status_checks.strict: actual=${actual_strict}, desired=${desired_strict}")
 
+  # required_status_checks.contexts: the checks a pull request must pass,
+  # compared sorted. A manifest without the field wants none.
+  local desired_contexts actual_contexts
+  desired_contexts=$(jq -c '.branch_protection.required_status_checks.contexts // [] | sort' "$CONFIG")
+  actual_contexts=$(echo "$actual" | jq -c '.required_status_checks.contexts // [] | sort')
+  [[ "$actual_contexts" != "$desired_contexts" ]] && drifts+=("  - required_status_checks.contexts: actual=${actual_contexts}, desired=${desired_contexts}")
+
   # required_pull_request_reviews.required_approving_review_count
   local desired_reviews actual_reviews
   desired_reviews=$(jq -r '.branch_protection.required_pull_request_reviews.required_approving_review_count' "$CONFIG")
@@ -502,6 +509,8 @@ apply_branch_protection() {
   desired_force=$(jq -r '.branch_protection.allow_force_pushes' "$CONFIG")
   desired_del=$(jq -r '.branch_protection.allow_deletions' "$CONFIG")
   desired_block=$(jq -r '.branch_protection.block_creations' "$CONFIG")
+  local desired_contexts
+  desired_contexts=$(jq -c '.branch_protection.required_status_checks.contexts // []' "$CONFIG")
 
   # Push restrictions, and block_creations which only works with them, exist
   # on organization repos alone. A user-owned repo gets null and false so every
@@ -521,6 +530,7 @@ apply_branch_protection() {
   payload=$(jq -n \
     --argjson enforce "$desired_enforce" \
     --argjson strict "$desired_strict" \
+    --argjson contexts "$desired_contexts" \
     --argjson reviews "$desired_reviews" \
     --argjson convo "$desired_convo" \
     --argjson force "$desired_force" \
@@ -529,7 +539,7 @@ apply_branch_protection() {
     --argjson restrictions "$restrictions" \
     '{
       enforce_admins: $enforce,
-      required_status_checks: { strict: $strict, contexts: [] },
+      required_status_checks: { strict: $strict, contexts: $contexts },
       required_pull_request_reviews: {
         required_approving_review_count: $reviews,
         dismiss_stale_reviews: false,
