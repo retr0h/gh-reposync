@@ -87,6 +87,21 @@ complete example. The schema in brief:
 }
 ```
 
+### ✅ Required status checks
+
+`branch_protection.required_status_checks.contexts` names the checks a pull
+request must pass before it merges, by check name:
+
+```json
+"required_status_checks": { "strict": true, "contexts": ["ci-ok"] }
+```
+
+Without `contexts`, no check is required, and `strict` alone blocks nothing.
+`--check` compares the names, so a check added by hand in GitHub shows as drift,
+and `--apply` replaces it with the manifest's list. A required check that never
+reports, such as one whose workflow skips the pull request on a `paths:` filter,
+blocks every merge: require a job that runs on every pull request.
+
 ### ⚠️ User-owned repos
 
 Branch protection `restrictions` (team and user push allowlists) and
